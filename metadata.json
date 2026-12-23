@@ -1,0 +1,6 @@
+{
+  "name": "Toán 6 Master",
+  "description": "Ứng dụng ôn thi & kèm học Toán 6 Kết nối tri thức với cuộc sống toàn diện cùng Gemini AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidPinHash(data) {
+      return !('mentorPinHash' in data) ||
+             (data.mentorPinHash is string &&
+              (data.mentorPinHash.size() == 0 || data.mentorPinHash.matches('^[a-f0-9]{64}$')));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.role is string && data.role in ['STUDENT', 'MENTOR'] &&
+             data.totalExp is int && data.totalExp >= 0 && data.totalExp <= 10000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             isValidPinHash(data) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChapterProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.chapterId is int && data.chapterId >= 1 && data.chapterId <= 9 &&
+             data.masteryPercent is int && data.masteryPercent >= 0 && data.masteryPercent <= 100 &&
+             data.practiceCorrect is int && data.practiceCorrect >= 0 && data.practiceCorrect <= 10000 &&
+             data.practiceAttempted is int && data.practiceAttempted >= 0 && data.practiceAttempted <= 10000 &&
+             data.videoMastered is bool &&
+             data.bestSpeedScore is int && data.bestSpeedScore >= 0 && data.bestSpeedScore <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidExamAttempt(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128 &&
+             data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 200 &&
+             data.mcqScore is number && data.mcqScore >= 0 && data.mcqScore <= 20 &&
+             data.essayScore is number && data.essayScore >= 0 && data.essayScore <= 20 &&
+             data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 20 &&
+             data.maxScore is number && data.maxScore > 0 && data.maxScore <= 20 &&
+             data.feedbackSummary is string && data.feedbackSummary.size() <= 2000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeakness(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.chapterId is int && data.chapterId >= 1 && data.chapterId <= 9 &&
+             data.topicLabel is string && data.topicLabel.size() >= 1 && data.topicLabel.size() <= 150 &&
+             data.errorDetail is string && data.errorDetail.size() >= 1 && data.errorDetail.size() <= 600 &&
+             data.priorityLevel is string && data.priorityLevel in ['HIGH', 'MEDIUM', 'RESOLVED'] &&
+             data.resolved is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'totalExp', 'streakDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'role', 'totalExp', 'streakDays', 'mentorPinHash', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'totalExp', 'streakDays', 'mentorPinHash', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /chapters/{chapterDocId} {
+        allow get: if isOwner(userId) && isValidId(chapterDocId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(chapterDocId) &&
+                         incoming().keys().hasAll(['userId', 'chapterId', 'masteryPercent', 'practiceCorrect', 'practiceAttempted', 'videoMastered', 'bestSpeedScore', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'chapterId', 'masteryPercent', 'practiceCorrect', 'practiceAttempted', 'videoMastered', 'bestSpeedScore', 'createdAt', 'updatedAt']) &&
+                         isValidChapterProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(chapterDocId) &&
+                         isValidChapterProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().chapterId == existing().chapterId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['masteryPercent', 'practiceCorrect', 'practiceAttempted', 'videoMastered', 'bestSpeedScore', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(chapterDocId);
+      }
+
+      match /examAttempts/{attemptId} {
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().keys().hasAll(['userId', 'examId', 'examTitle', 'mcqScore', 'essayScore', 'totalScore', 'maxScore', 'feedbackSummary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'examId', 'examTitle', 'mcqScore', 'essayScore', 'totalScore', 'maxScore', 'feedbackSummary', 'createdAt', 'updatedAt']) &&
+                         isValidExamAttempt(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         isValidExamAttempt(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().examId == existing().examId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['essayScore', 'totalScore', 'feedbackSummary', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /weaknesses/{weaknessId} {
+        allow get: if isOwner(userId) && isValidId(weaknessId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(weaknessId) &&
+                         incoming().keys().hasAll(['userId', 'chapterId', 'topicLabel', 'errorDetail', 'priorityLevel', 'resolved', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'chapterId', 'topicLabel', 'errorDetail', 'priorityLevel', 'resolved', 'createdAt', 'updatedAt']) &&
+                         isValidWeakness(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(weaknessId) &&
+                         isValidWeakness(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().chapterId == existing().chapterId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['topicLabel', 'errorDetail', 'priorityLevel', 'resolved', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(weaknessId);
+      }
+    }
+  }
+}

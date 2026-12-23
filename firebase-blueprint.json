@@ -1,0 +1,89 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Synced learning profile, EXP, active role, and streak for a Toán 6 Master account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "role": { "type": "string", "enum": ["STUDENT", "MENTOR"], "description": "Active role mode." },
+        "totalExp": { "type": "integer", "description": "Total accumulated EXP." },
+        "streakDays": { "type": "integer", "description": "Learning streak in days." },
+        "mentorPinHash": { "type": "string", "description": "Optional SHA-256 hex digest of salted 4-digit Mentor PIN (never plaintext)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "role", "totalExp", "streakDays", "createdAt", "updatedAt"]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "Progress metrics for each of the 9 Grade 6 Math chapters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "chapterId": { "type": "integer", "description": "Chapter number 1..9." },
+        "masteryPercent": { "type": "integer", "description": "Estimated mastery 0..100." },
+        "practiceCorrect": { "type": "integer", "description": "Correct practice answers." },
+        "practiceAttempted": { "type": "integer", "description": "Attempted practice answers." },
+        "videoMastered": { "type": "boolean", "description": "Passed 3/3 video quick quiz." },
+        "bestSpeedScore": { "type": "integer", "description": "Best score in 15-second warm-up game." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "chapterId", "masteryPercent", "practiceCorrect", "practiceAttempted", "videoMastered", "bestSpeedScore", "createdAt", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Completed mock exam attempt with MCQ, AI-graded essay score, and summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "examId": { "type": "string", "description": "Exam identifier." },
+        "examTitle": { "type": "string", "description": "Exam title." },
+        "mcqScore": { "type": "number", "description": "Objective MCQ score." },
+        "essayScore": { "type": "number", "description": "Essay score after AI + mentor adjustment." },
+        "totalScore": { "type": "number", "description": "Total exam score." },
+        "maxScore": { "type": "number", "description": "Maximum possible score." },
+        "feedbackSummary": { "type": "string", "description": "Overall AI grading summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "examId", "examTitle", "mcqScore", "essayScore", "totalScore", "maxScore", "feedbackSummary", "createdAt", "updatedAt"]
+    },
+    "Weakness": {
+      "title": "Weakness",
+      "description": "Diagnosed knowledge gap from practice or exam grading.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "chapterId": { "type": "integer", "description": "Chapter number 1..9." },
+        "topicLabel": { "type": "string", "description": "Short topic/trap label." },
+        "errorDetail": { "type": "string", "description": "Specific mistake description." },
+        "priorityLevel": { "type": "string", "enum": ["HIGH", "MEDIUM", "RESOLVED"], "description": "Priority tier." },
+        "resolved": { "type": "boolean", "description": "Whether the gap has been patched." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "chapterId", "topicLabel", "errorDetail", "priorityLevel", "resolved", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user learning profile and role state."
+    },
+    "/users/{userId}/chapters/{chapterDocId}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Per-user progress for each of the 9 Grade 6 Math chapters."
+    },
+    "/users/{userId}/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Per-user history of graded mock exam attempts."
+    },
+    "/users/{userId}/weaknesses/{weaknessId}": {
+      "schema": { "$ref": "#/entities/Weakness" },
+      "description": "Per-user diagnosed knowledge gaps for remedial tutoring."
+    }
+  }
+}
