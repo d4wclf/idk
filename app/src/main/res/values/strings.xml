@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Toán 6 Master</string>
+    <string name="default_web_client_id">placeholder_web_client_id</string>
 </resources>
